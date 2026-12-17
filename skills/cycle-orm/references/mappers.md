@@ -15,6 +15,8 @@ The mapper is stored in the compiled schema under the `SchemaInterface::MAPPER` 
 
 All four extend the abstract `Cycle\ORM\Mapper\DatabaseMapper`, which implements low-level `cast`/`uncast`/`queueCreate`/`queueUpdate`/`queueDelete` and integrates with the typecaster. The divergence points are `init`/`hydrate`/`extract`.
 
+Since `cycle/orm` 2.20 `Mapper`, `StdMapper` and `ClasslessMapper` also implement `DisposingMapperInterface`: with `Options::withDisposeOnHeapClean(true)`, `Heap::clean()` calls their `dispose()` to unset the relations of each entity. Entities of a mapper without this interface (`PromiseMapper` through 2.0.0) are only forgotten, whatever the option says. When to enable it — `entity-lifecycle.md`, "Freeing memory in long-running processes".
+
 ---
 
 ## 1. `Cycle\ORM\Mapper\Mapper` — the default

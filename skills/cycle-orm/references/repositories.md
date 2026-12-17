@@ -44,6 +44,17 @@ $users = $repo->select()
 
 **`select()` returns a clone** of the repository's internal Select; the clone itself is mutable — `where()`/`limit()`/`orderBy()` change it and return `$this`. Two `select()` calls don't interfere; keep the variable you are building.
 
+### `$orm->get()` — the Heap first, then the database
+
+```php
+$user = $orm->get(User::class, ['id' => 42]);                // a query only when the Heap has no match
+$user = $orm->get(User::class, ['id' => 42], load: false);   // the Heap only, null on a miss
+```
+
+- The Heap finds an entity only by its indexed keys: the PK and the fields relations use (`FIND_BY_KEYS`, `schema.md`). A scope without such a key goes to the database, or returns `null` with `load: false`.
+- Every value of the scope must match, and the comparison uses the data last synced with the database, not unsaved changes of the object.
+- Before `cycle/orm` 2.20 the Heap could match by a part of the scope and ignore the other values. On those versions pass the key alone and check the rest yourself.
+
 ---
 
 ## Naming convention: `find*` vs `get*`
@@ -511,6 +522,8 @@ $db->transaction(static function () use ($repo, $orm): void {
 - **Transaction required:** iterating outside a transaction throws `DriverException`, e.g. "SQLite cursor requires an active transaction to guarantee snapshot consistency. ...".
 - **Ordering:** the root PK is appended to `ORDER BY`, so rows of one parent stay together; order by root columns, not by a joined child column.
 - Driver tuning (Postgres `FETCH FORWARD` size, `WITH HOLD`, SQL Server cursor type) — the second argument, `PostgresCursorOptions` / `SQLServerCursorOptions`.
+
+Cleaned entities that link each other in both directions (a user, its posts and their `user`) still wait for the garbage collector. `Options::withDisposeOnHeapClean(true)` frees them at once — see `entity-lifecycle.md`, "Freeing memory in long-running processes".
 
 Fallback for drivers without cursors — an offset loop ordered by PK:
 ```php
