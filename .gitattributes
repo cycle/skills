@@ -4,14 +4,20 @@
 # PHP-aware hunk headers in `git diff`.
 *.php diff=php
 
-# Default: nothing is included in the `composer archive` of llm/skills.
-# Re-include only the files that actually belong to the distributed package below.
+# List-like manifests: concurrent additions to the same list merge instead of conflicting.
+/composer.json merge=union
+
+# Default: nothing goes into the dist archive. Re-include only what the installed package needs.
 * export-ignore
 
-# Top-level metadata.
+# Manifest and top-level documentation.
 /composer.json   -export-ignore
 /LICENSE.md      -export-ignore
+/README.md       -export-ignore
+/CHANGELOG.md    -export-ignore
 
-# Source code (`LLM\Skills\` namespace), packaged resources and CLI entry point.
-/skills             -export-ignore
-/skills/**          -export-ignore
+# Skills synced into consumer projects (`extra.skills.source`), without the maintainers' evals.
+/skills          -export-ignore
+/skills/**       -export-ignore
+/skills/*/evals     export-ignore
+/skills/*/evals/**  export-ignore
