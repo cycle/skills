@@ -1,6 +1,38 @@
 {
     "name": "cycle/skills",
     "type": "library",
+    "description": "AI agent skills for building PHP applications with Cycle ORM",
+    "keywords": [
+        "cycle",
+        "cycle-orm",
+        "orm",
+        "php",
+        "ai-agent",
+        "skills",
+        "claude",
+        "llm"
+    ],
+    "homepage": "https://cycle-orm.dev",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Aleksei Gagarin",
+            "homepage": "https://github.com/roxblnfk"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/cycle/skills/issues",
+        "source": "https://github.com/cycle/skills",
+        "docs": "https://cycle-orm.dev/docs",
+        "chat": "https://discord.gg/spiralphp"
+    },
+    "funding": [
+        {
+            "type": "github",
+            "url": "https://github.com/sponsors/cycle"
+        }
+    ],
+    "require": {},
     "require-dev": {
         "llm/skills": "^1.14",
         "cycle/orm": "^2.18",
@@ -16,20 +48,6 @@
         "cycle/active-record": "^1.1",
         "cycle/orm-promise-mapper": "^1.0"
     },
-    "license": "BSD-3-Clause",
-    "homepage": "https://cycle-orm.dev",
-    "authors": [
-        {
-            "name": "Aleksei Gagarin (roxblnfk)",
-            "email": "alexey.gagarin@spiralscout.com"
-        }
-    ],
-    "funding": [
-        {
-            "type": "github",
-            "url": "https://github.com/sponsors/cycle"
-        }
-    ],
     "extra": {
         "skills": {
             "source": "skills"
@@ -37,7 +55,6 @@
     },
     "prefer-stable": true,
     "minimum-stability": "dev",
-    "require": {},
     "config": {
         "allow-plugins": {
             "llm/skills": true
