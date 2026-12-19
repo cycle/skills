@@ -39,6 +39,7 @@ enforced mechanically by `lint.php`.
 | 10 | "how do I bootstrap Cycle standalone, which packages do I install" | `cycle-orm` | `references/installation.md` | — |
 | 11 | "Cannot modify readonly property when hydrating / role not found at build" | `cycle-orm` | `references/schema-troubleshooting.md` | — |
 | 12 | "what does the compiled schema array look like, the SchemaInterface keys" | `cycle-orm` | `references/schema.md` | — |
+| 18 | "my queue worker's memory keeps growing with every message it loads entities for" | `cycle-orm` | `references/entity-lifecycle.md` | — |
 | **Boundary / anti-trigger** |
 | 13 | "final readonly Entity does not work with the default mapper" | `cycle-orm-attributes` | (attributes: class constraints) | `cycle-orm` |
 | 14 | "how do I declare a #[HasMany] / map a column type with #[Column]" | `cycle-orm-attributes` | (attributes: relations/columns) | `cycle-orm` |

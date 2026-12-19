@@ -255,12 +255,46 @@ Drops the queue without executing it. Rarely needed — the queue is already emp
 
 ---
 
+## Freeing memory in long-running processes
+
+The Heap holds every loaded entity until it is cleaned. In workers and batch jobs clean it after each message, request or batch:
+
+```php
+foreach ($messages as $message) {
+    $handler->handle($message);
+    $em->clean(cleanHeap: true);   // the queue and the Heap; $orm->getHeap()->clean() — the Heap only
+}
+```
+
+Carry ids and scalars across the clean, and fetch the entities again on the other side. What happens to an entity you keep anyway depends on how the Heap was emptied:
+
+| Call | What it does | An entity you kept |
+|---|---|---|
+| `Heap::clean()` | forgets the entities; linked ones wait for the garbage collector | fields and lazy relations work, but the ORM treats it as new: `persist()` runs an INSERT |
+| `Heap::clean()` with `Options::withDisposeOnHeapClean(true)` (2.20+) | also unsets their relations, so linked entities are freed at once | a plain data object at best: relations are gone and it is no longer an ORM entity |
+| `ORM::destroy()` (2.20+) | empties the Heap in the same way, a Heap passed to the constructor included, and takes the ORM apart | as after `Heap::clean()` under the same options; the ORM itself is unusable |
+
+Reading a relation of a disposed entity throws `Error: Typed property ...::$__cycle_orm_rel_map must not be accessed before initialization` under the proxy mappers. `PromiseMapper` (2.1+) unsets the relation property itself, so a typed one throws `Error: Typed property App\User::$posts must not be accessed before initialization`, and a `readonly` one keeps its value. Under `StdMapper` the property is undefined. Which mappers can dispose — `mappers.md`. Wiring the option — `installation.md`.
+
+`ORM::destroy()` is for a process that builds several ORMs (one per tenant, one per test). It belongs to the `Cycle\ORM\ORM` class, not to `ORMInterface`. Mappers and relations reference each other, so the ORM and its database connection are released by the garbage collector:
+
+```php
+$orm->destroy();
+unset($orm, $em);
+gc_collect_cycles();
+```
+
+Without `withDisposeOnHeapClean(true)`, a single proxy entity kept after `destroy()` still holds the mappers and the connection.
+
+---
+
 ## Common pitfalls
 
 - **"Everything succeeded but the DB is empty"** — `persist()` only queues; nothing is written until `run()`. If a helper wraps the call, check that the helper actually calls `run()`.
 - **`make($class, $rawData)` without `typecast: true`** — fields stay in raw form. The hydrator doesn't throw (it writes what you gave it), but a property typed `DateTimeImmutable` will hold a `string` and blow up with `TypeError` on first read.
 - **`delete()` without cascade — related rows aren't deleted** automatically. Cascade has to live either in the relation attribute or in the FK schema (`ON DELETE CASCADE`).
 - **A repeated `findByPK(42)` returns stale values** — the query runs, but an entity already in the Heap comes back as the same object and fresh column values are not written into it. The Heap belongs to the ORM and is shared by every EntityManager. To force a fresh read — `$em->clean(cleanHeap: true)` (the `EntityManager` class; the interface's `clean()` has no parameter) or `$orm->getHeap()->clean()`. Scope bypass (`->scope(null)`) doesn't help: the Heap caches independently of scope.
+- **A duplicate-key error on saving an existing entity** — it was loaded before the Heap was cleaned, so `persist()` inserts it as new. Fetch it again by id after the clean and change that object.
 - **`new` for an STI/JTI parent** — `new Animal()` instantiates exactly `Animal`, even if the `discriminator` says it should be `Dog`. With `$orm->make(Animal::class, ['type' => 'dog'])` the mapper picks the correct class.
 
 ---

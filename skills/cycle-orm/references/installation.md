@@ -23,7 +23,7 @@ See also:
 | `cycle/entity-behavior`             | Behavior attributes: `#[CreatedAt]`, `#[UpdatedAt]`, `#[SoftDelete]`, `#[OptimisticLock]`, `#[Hook]`, `#[EventListener]`. |
 | `cycle/entity-behavior-uuid`        | UUID generators: `#[Uuid1]`..`#[Uuid7]`. Pulls in `ramsey/uuid` itself.                                                 |
 | `cycle/entity-behavior-identifier`  | Integration with `ramsey/identifier` (successor to `ramsey/uuid`: typed UUIDv7/ULID).                                     |
-| `cycle/orm-promise-mapper`          | Alternative mapper: promise wrappers (laminas-hydrator) instead of proxy-via-extends.                                     |
+| `cycle/orm-promise-mapper`          | Alternative mapper: promise wrappers instead of proxy-via-extends.                                                        |
 | `cycle/active-record`               | Active Record on top of Cycle: `save()`/`delete()`/`findByPK()` on the entity itself.                                     |
 | `spiral/cycle-bridge`               | Full integration into Spiral Framework — bootloaders, console commands. Evolves in lockstep with Cycle.                   |
 
@@ -406,11 +406,14 @@ The caches and `warmup` are described above (Spiral: "Two independent boot-time 
 
 ## Runtime options (`Cycle\ORM\Options`) — feature flags
 
-`Cycle\ORM\Options` is a final object holding boolean flags that tune runtime behavior. It is passed as the fifth argument to `ORM::__construct(options: ...)` (and accepted by `ORM::with()`). The default is `new Options()` with both flags `false`. From the runtime it is available via `$orm->getService(Options::class)`.
+`Cycle\ORM\Options` is a final object holding boolean flags that tune runtime behavior. It is passed as the fifth argument to `ORM::__construct(options: ...)` (and accepted by `ORM::with()`). The default is `new Options()` with every flag `false`. From the runtime it is available via `$orm->getService(Options::class)`.
 
-Currently there are two flags. Both carry `@note will be set to TRUE in the next major version` — these are the announced defaults for the next cycle/orm major.
+The flags come in two kinds:
 
-**Recommendation for new projects: turn both flags on (`true`) from day one.** The current `false` defaults are a compatibility shim to avoid breaking projects written before 2.11. In new code the "correct" semantics is the `true` behavior; that is exactly what becomes the default in 3.x.
+- **Compatibility** — `ignoreUninitializedRelations`, `groupByToDeduplicate`. Both carry `@note will be set to TRUE in the next major version` — these are the announced defaults for the next cycle/orm major.
+- **Memory** (`cycle/orm` 2.20+) — `disposeOnHeapClean`, `resolveRelationsFromHeap`. A choice for long-running processes; no change of the default is announced.
+
+**Recommendation for new projects: turn both compatibility flags on (`true`) from day one.** The current `false` defaults are a compatibility shim to avoid breaking projects written before 2.11. In new code the "correct" semantics is the `true` behavior; that is exactly what becomes the default in 3.x.
 
 ```php
 use Cycle\ORM\{ORM, Factory, Options};
@@ -447,6 +450,27 @@ What it controls: whether `Select` injects `GROUP BY <primaryKey>` when `JOIN`s 
 Where it acts: only when the `Select` has `with()` joins. Loaders added by `load()` never land in the join list, even with `method: JOIN`; for `*Many` relations `load(..., method: JOIN)` together with `limit()` throws `LoaderException: Unable to load data using join with limit on parent query` instead.
 
 Edge case: on MSSQL `GROUP BY` requires every selected column to be listed — the corresponding fix landed in `cycle/orm` 2.11 (commit `356874de`). On exotic dialects or custom query modifiers — run the tests.
+
+### `disposeOnHeapClean` (default `false`, `cycle/orm` 2.20+)
+
+What it controls: what `Heap::clean()` does with the entities it forgets.
+
+- `false` — it only forgets them. Entities that link each other (a user and its posts) form a reference cycle and stay in memory until PHP's garbage collector runs.
+- `true` — it also disposes of them: the mapper unsets their relations, so the whole graph is freed at once.
+
+Turn it on (`->withDisposeOnHeapClean(true)`) in workers and batch jobs that clean the Heap between iterations, provided no code uses an entity after the clean. What a disposed entity can still do, and the cleaning pattern — `entity-lifecycle.md`, "Freeing memory in long-running processes".
+
+### `resolveRelationsFromHeap` (default `false`, `cycle/orm` 2.20+)
+
+What it controls: when a lazy to-one relation (BelongsTo, RefersTo, HasOne, Embedded and their morphed variants) takes an entity that is already in the Heap.
+
+- `false` — the relation keeps a reference, resolved on first read.
+- `true` — the entity is assigned while its owner is created, as eager loading does. No reference is kept, which saves memory when many children share loaded parents. Targets outside the Heap and all `*Many` relations stay lazy.
+
+Two consequences of `true` with the default `Mapper`:
+
+- The relation is bound at load time: after `Heap::clean()` it still returns the old object, whereas an unread lazy relation looks the entity up again.
+- Parents and children link each other as soon as `load('posts')` runs, so every cleaned Heap leaves cycles for the garbage collector. In a long-running process enable it together with `disposeOnHeapClean`.
 
 ---
 
@@ -485,7 +509,7 @@ Edge case: on MSSQL `GROUP BY` requires every selected column to be listed — t
 4. Schema cache is implemented for prod (file cache or `cycle/schema-provider`, invalidated on deploy).
 5. If migrations are applied in prod — `cycle/migrations` is in `require`, not `require-dev`.
 6. For behaviors — `EventDrivenCommandGenerator` is passed to `ORM::__construct(commandGenerator:)`.
-7. For partial-save scenarios / JOIN-based pagination — `Cycle\ORM\Options` is set deliberately (`withIgnoreUninitializedRelations` / `withGroupByToDeduplicate`) and passed to `ORM::__construct(options:)`.
+7. For partial-save scenarios / JOIN-based pagination — `Cycle\ORM\Options` is set deliberately (`withIgnoreUninitializedRelations` / `withGroupByToDeduplicate`) and passed to `ORM::__construct(options:)`; for workers and batch jobs — `withDisposeOnHeapClean` too.
 
 ### Other frameworks (Laravel / Symfony / etc.)
 1. Picked the right package: community bridge from Packagist (e.g. `wayofdev/laravel-cycle-orm-adapter` for Laravel) or a hand-rolled wrapper around the standalone bootstrap above.

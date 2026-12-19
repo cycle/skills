@@ -348,7 +348,7 @@ class AccountMapper extends Mapper
 ## What to extend
 
 - `Cycle\ORM\Mapper\Mapper` — the default, with proxy and STI. The most common base class for a custom mapper.
-- `Cycle\ORM\Mapper\DatabaseMapper` — abstract base, without `init`/`hydrate`/`extract`. Only pick this if you are writing a mapper with a fundamentally different hydration model.
+- `Cycle\ORM\Mapper\DatabaseMapper` — abstract base, without `init`/`hydrate`/`extract`. Only pick this if you are writing a mapper with a fundamentally different hydration model. To support `Options::withDisposeOnHeapClean()` (`cycle/orm` 2.20+), implement `DisposingMapperInterface`: `dispose(object $entity): void` unsets whatever links the entity to other entities and to ORM services. Subclasses of `Mapper` inherit it.
 - Full catalog of built-in mappers and a comparison table — `mappers.md`.
 
 ---
