@@ -15,7 +15,7 @@ The mapper is stored in the compiled schema under the `SchemaInterface::MAPPER` 
 
 All four extend the abstract `Cycle\ORM\Mapper\DatabaseMapper`, which implements low-level `cast`/`uncast`/`queueCreate`/`queueUpdate`/`queueDelete` and integrates with the typecaster. The divergence points are `init`/`hydrate`/`extract`.
 
-Since `cycle/orm` 2.20 `Mapper`, `StdMapper` and `ClasslessMapper` also implement `DisposingMapperInterface`: with `Options::withDisposeOnHeapClean(true)`, `Heap::clean()` calls their `dispose()` to unset the relations of each entity. Entities of a mapper without this interface (`PromiseMapper` through 2.0.0) are only forgotten, whatever the option says. When to enable it — `entity-lifecycle.md`, "Freeing memory in long-running processes".
+Since `cycle/orm` 2.20 `Mapper`, `StdMapper` and `ClasslessMapper` also implement `DisposingMapperInterface`, and so does `PromiseMapper` since `cycle/orm-promise-mapper` 2.1: with `Options::withDisposeOnHeapClean(true)`, `Heap::clean()` calls their `dispose()` to unset the relations of each entity. Entities of a mapper without this interface (`PromiseMapper` before 2.1, a custom mapper built on `DatabaseMapper`) are only forgotten, whatever the option says. When to enable it — `entity-lifecycle.md`, "Freeing memory in long-running processes".
 
 ---
 
@@ -47,16 +47,17 @@ Since `cycle/orm` 2.20 `Mapper`, `StdMapper` and `ClasslessMapper` also implemen
 
 **How it works:**
 - `init()` instantiates your class through `Doctrine\Instantiator\Instantiator` — **bypasses the constructor**, but produces a real instance of your class (no `extends`-proxy).
-- `hydrate()` writes through `Laminas\Hydrator\ReflectionHydrator`. For relations it attempts a non-eager `resolve()`: if the related entity is already in the Heap, assigns the actual value; otherwise wraps it in `Cycle\ORM\Reference\Promise`.
+- `hydrate()` writes through `ReflectionProperty::setValue()`: properties of any visibility, private ones of parent classes included, with scalars coerced as in a non-strict assignment (`'1'` from the database lands in an `int`). Versions before 2.0 used `Laminas\Hydrator\ReflectionHydrator`. For relations it attempts a non-eager `resolve()`: if the related entity is already in the Heap, assigns the actual value; otherwise wraps it in `Cycle\ORM\Reference\Promise`.
 - STI — supported via the same `SingleTableTrait`.
 
 **Differences from the default:**
 - `final class` — **allowed** (no `extends`-proxy).
 - `$user::class === User::class` — **true**.
 - **Relations are NOT transparent.** If not eager-loaded via `load()`, `$user->orders` holds a `Promise` object. `foreach ($user->orders)` will fail — `Promise` does not implement `Traversable`. You need either `$user->orders->fetch()` or eager-load.
-- **Lazy relation properties must be typed as a union with `ReferenceInterface`** — otherwise PHP's typed-property check throws `TypeError` during hydration. There is **no** automatic eager-resolve fallback when the property type cannot hold a `Promise` (the default Mapper has one, and only for non-proxy objects — bare `new Entity()`; PromiseMapper hydrates through Laminas instead).
+- **Lazy relation properties must be typed as a union with `ReferenceInterface`** — otherwise PHP's typed-property check throws `TypeError` during hydration. There is **no** automatic eager-resolve fallback when the property type cannot hold a `Promise` (the default Mapper has one, and only for non-proxy objects — bare `new Entity()`; PromiseMapper writes through Reflection instead).
 - The constructor is still not invoked (Instantiator bypasses it).
-- `readonly` properties are initialized on load and on `make()` — the first write goes through Reflection. Any second write by the mapper to an initialized `readonly` property throws `Error: Cannot modify readonly property App\User::$name` — e.g. when the post-persist sync writes a changed column value back.
+- `readonly` properties are initialized on load and on `make()` — the first write goes through Reflection. A later write of an equal value is skipped (2.0+), so the post-persist sync of an unchanged column is safe; a different value throws `Error: Cannot modify readonly property App\User::$name` — e.g. when the post-persist sync writes a changed column value back.
+- `extract()` skips uninitialized properties (2.0+), so an autoincrement PK declared as `public int $id;` without a default persists fine. Before 2.0 it threw `Error: Typed property App\User::$id must not be accessed before initialization` — there, declare the PK as `public ?int $id = null`.
 
 **Correct typing of relation properties** (from the official `cycle/orm-promise-mapper` README):
 

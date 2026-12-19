@@ -274,7 +274,7 @@ Carry ids and scalars across the clean, and fetch the entities again on the othe
 | `Heap::clean()` with `Options::withDisposeOnHeapClean(true)` (2.20+) | also unsets their relations, so linked entities are freed at once | a plain data object at best: relations are gone and it is no longer an ORM entity |
 | `ORM::destroy()` (2.20+) | empties the Heap in the same way, a Heap passed to the constructor included, and takes the ORM apart | as after `Heap::clean()` under the same options; the ORM itself is unusable |
 
-Reading a relation of a disposed entity throws `Error: Typed property ...::$__cycle_orm_rel_map must not be accessed before initialization` under the proxy mappers; under `StdMapper` the property is undefined. Which mappers can dispose — `mappers.md`. Wiring the option — `installation.md`.
+Reading a relation of a disposed entity throws `Error: Typed property ...::$__cycle_orm_rel_map must not be accessed before initialization` under the proxy mappers. `PromiseMapper` (2.1+) unsets the relation property itself, so a typed one throws `Error: Typed property App\User::$posts must not be accessed before initialization`, and a `readonly` one keeps its value. Under `StdMapper` the property is undefined. Which mappers can dispose — `mappers.md`. Wiring the option — `installation.md`.
 
 `ORM::destroy()` is for a process that builds several ORMs (one per tenant, one per test). It belongs to the `Cycle\ORM\ORM` class, not to `ORMInterface`. Mappers and relations reference each other, so the ORM and its database connection are released by the garbage collector:
 

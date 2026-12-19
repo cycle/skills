@@ -23,7 +23,7 @@ See also:
 | `cycle/entity-behavior`             | Behavior attributes: `#[CreatedAt]`, `#[UpdatedAt]`, `#[SoftDelete]`, `#[OptimisticLock]`, `#[Hook]`, `#[EventListener]`. |
 | `cycle/entity-behavior-uuid`        | UUID generators: `#[Uuid1]`..`#[Uuid7]`. Pulls in `ramsey/uuid` itself.                                                 |
 | `cycle/entity-behavior-identifier`  | Integration with `ramsey/identifier` (successor to `ramsey/uuid`: typed UUIDv7/ULID).                                     |
-| `cycle/orm-promise-mapper`          | Alternative mapper: promise wrappers (laminas-hydrator) instead of proxy-via-extends.                                     |
+| `cycle/orm-promise-mapper`          | Alternative mapper: promise wrappers instead of proxy-via-extends.                                                        |
 | `cycle/active-record`               | Active Record on top of Cycle: `save()`/`delete()`/`findByPK()` on the entity itself.                                     |
 | `spiral/cycle-bridge`               | Full integration into Spiral Framework — bootloaders, console commands. Evolves in lockstep with Cycle.                   |
 
